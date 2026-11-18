@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Arcade di Dattilografia - Digitalizzazione</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e1e2f, #2a2a40);
+            color: #fff;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-y: auto;
+        }
+        .container {
+            width: 100%;
+            max-width: 750px;
+            background: #22223b;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            text-align: center;
+            margin: 20px;
+        }
+        h1, h2, h3 { color: #f2e9e4; }
+        input, textarea, button {
+            padding: 12px 20px;
+            margin: 8px 0;
+            font-size: 16px;
+            border-radius: 8px;
+            border: none;
+            outline: none;
+            font-family: inherit;
+        }
+        input, textarea {
+            width: 88%;
+            background: #4a4e69;
+            color: white;
+        }
+        input::placeholder, textarea::placeholder {
+            color: #c9ada7;
+            opacity: 0.8;
+        }
+        textarea {
+            resize: vertical;
+            min-height: 120px;
+            font-size: 15px;
+            line-height: 1.5;
+            border: 1px solid #9a8c98;
+        }
+        button {
+            background: #9a8c98;
+            color: white;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+        button:hover { background: #c9ada7; color: #222; }
+        .btn-secondary {
+            background: #4ea8de;
+            color: #fff;
+            font-size: 14px;
+            padding: 10px 15px;
+        }
+        .btn-secondary:hover { background: #90e0ef; color: #111; }
+        .btn-save {
+            background: #52b788;
+            color: #fff;
+            font-size: 14px;
+            padding: 10px 15px;
+        }
+        .btn-save:hover { background: #95d5b2; color: #111; }
+        .btn-copy {
+            background: #f4a261;
+            color: #111;
+            font-size: 14px;
+            padding: 10px 15px;
+        }
+        .btn-copy:hover { background: #e9c46a; }
+        .hidden { display: none !important; }
+        .game-area {
+            position: relative;
+            height: 350px;
+            background: #151522;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-bottom: 15px;
+            border: 2px solid #4a4e69;
+        }
+        .hud {
+            display: flex;
+            justify-content: space-between;
+            font-size: 18px;
+            margin-bottom: 10px;
+            font-weight: bold;
+            color: #9a8c98;
+        }
+        .target-word {
+            position: absolute;
+            background: #e05353;
+            padding: 6px 12px;
+            border-radius: 5px;
+            font-weight: bold;
+            font-size: 16px;
+        }
+        .falling-word {
+            position: absolute;
+            background: #4ea8de;
+            padding: 6px 12px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+        .city-character {
+            position: absolute;
+            bottom: 20px;
+            left: 50px;
+            font-size: 40px;
+            transition: left 0.3s;
+        }
+        .menu-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin-top: 15px;
+        }
+        .settings-box {
+            background: #1a1a2e;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            border: 1px solid #4a4e69;
+            text-align: center;
+        }
+        .json-controls {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 12px;
+        }
+        .status-msg {
+            font-size: 13px;
+            color: #95d5b2;
+            margin-top: 8px;
+            min-height: 18px;
+            font-weight: bold;
+        }
+        .scores-summary {
+            display: flex;
+            justify-content: space-around;
+            background: #22223b;
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px auto;
+            width: 88%;
+            font-size: 13px;
+            color: #c9ada7;
+        }
+    </style>
+</head>
+<body>
+
+<!-- INPUT FILE NASCOSTO PER CARICARE IL JSON -->
+<input type="file" id="json-file-input" accept=".json" class="hidden" onchange="loadSettingsJSON(event)">
+
+<div class="container" id="login-screen">
+    <h1>Benvenuto al Typing Arcade!</h1>
+    <p>Inserisci i tuoi dati per iniziare a giocare:</p>
+    <input type="text" id="nome" placeholder="Nome"><br>
+    <input type="text" id="cognome" placeholder="Cognome"><br>
+    <input type="text" id="classe" placeholder="Classe (es. 2A)"><br><br>
+    <button onclick="startHub()">Accedi al Menu</button>
+    
+    <div style="margin-top: 15px; border-top: 1px solid #4a4e69; padding-top: 15px;">
+        <p style="font-size: 14px; color: #c9ada7; margin: 5px 0;">Hai già un file JSON di lavoro o un modello salvato?</p>
+        <button class="btn-secondary" onclick="triggerLoadJSON()">📂 Carica Lavoro / Modello (JSON)</button>
+        <div id="login-status" class="status-msg"></div>
+    </div>
+</div>
+
+<div class="container hidden" id="hub-screen">
+    <h2>Scegli l'Esercizio, <span id="player-greeting"></span></h2>
+    
+    <div class="scores-summary">
+        <span>🕺 Ballo: <strong id="best-ex1" style="color:#fff">0</strong> pt</span>
+        <span>🌧️ Caduta: <strong id="best-ex2" style="color:#fff">0</strong> pt</span>
+        <span>🏙️ Città: <strong id="best-ex3" style="color:#fff">0</strong> pt</span>
+    </div>
+
+    <div class="menu-grid">
+        <button onclick="launchExercise(1)">1. Ballo Scatenato (Timer: 30s)</button>
+        <button onclick="launchExercise(2)">2. Parole in Caduta (Timer: 45s)</button>
+        <button onclick="launchExercise(3)">3. Avventura in Città (Timer: 60s)</button>
+    </div>
+
+    <!-- SEZIONE SPAZIO VUOTO SUL TESTO SULLA DIGITALIZZAZIONE E SALVATAGGIO JSON -->
+    <div class="settings-box">
+        <h3 style="margin-top: 0; font-size: 18px; color: #90e0ef;">Spazio di Lavoro: Testo sulla Digitalizzazione</h3>
+        <p style="font-size: 13px; color: #c9ada7; margin-bottom: 10px;">
+            Scrivi o completa qui il tuo testo sulla <strong>digitalizzazione</strong>. Le parole inserite verranno usate automaticamente per allenarti negli esercizi 1 e 2!
+        </p>
+        <textarea id="custom-text" placeholder="Scrivi qui il tuo testo sulla digitalizzazione (es. La digitalizzazione trasforma documenti, processi e servizi grazie alle tecnologie informatiche...)" oninput="updateCustomWords()"></textarea>
+        <div id="word-count-info" style="font-size: 12px; color: #9a8c98;">Spazio vuoto: 0 parole inserite (verranno usate parole predefinite sulla digitalizzazione)</div>
+
+        <div class="json-controls">
+            <button class="btn-save" onclick="saveSettingsJSON()">💾 Esporta JSON</button>
+            <button class="btn-secondary" onclick="triggerLoadJSON()">📂 Importa JSON</button>
+            <button class="btn-copy" onclick="copyJSONToClipboard()">📋 Copia JSON</button>
+        </div>
+        <div id="hub-status" class="status-msg"></div>
+    </div>
+</div>
+
+<div class="container hidden" id="game-screen">
+    <div class="hud">
+        <span id="exercise-title">Esercizio</span>
+        <span>Tempo: <span id="timer">0</span>s</span>
+        <span>Punti: <span id="score">0</span></span>
+    </div>
+    <div class="game-area" id="game-area"></div>
+    <input type="text" id="user-input" placeholder="Digita qui e premi Invio..." autocomplete="off">
+    <br>
+    <button onclick="returnToHub()">Torna al Menu</button>
+</div>
+
+<div class="container hidden" id="result-screen">
+    <h2>Fine Gioco!</h2>
+    <p id="final-stats"></p>
+    <button onclick="returnToHub()">Torna al Menu</button>
+</div>
+
+<script>
+    let player = { nome: '', cognome: '', classe: '' };
+    let bestScores = { esercizio1: 0, esercizio2: 0, esercizio3: 0 };
+    let customWordsList = [];
+    let currentEx = 0;
+    let timerInterval = null;
+    let gameInterval = null;
+    let timeLeft = 0;
+    let score = 0;
+    let activeWords = [];
+
+    // --- GESTIONE TESTO SULLA DIGITALIZZAZIONE ---
+    function updateCustomWords() {
+        const rawText = document.getElementById('custom-text').value;
+        const words = rawText
+            .replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?"«»'’]/g, " ")
+            .split(/\s+/)
+            .map(w => w.trim())
+            .filter(w => w.length > 0);
+        
+        customWordsList = [...new Set(words)];
+
+        const infoEl = document.getElementById('word-count-info');
+        if (customWordsList.length > 0) {
+            infoEl.innerText = `Parole estratte dal tuo testo: ${customWordsList.length} (attive negli esercizi 1 e 2)`;
+            infoEl.style.color = '#95d5b2';
+        } else {
+            infoEl.innerText = `Spazio vuoto: 0 parole inserite (verranno usate parole predefinite sulla digitalizzazione)`;
+            infoEl.style.color = '#9a8c98';
+        }
+    }
+
+    function updateScoresUI() {
+        document.getElementById('best-ex1').innerText = bestScores.esercizio1;
+        document.getElementById('best-ex2').innerText = bestScores.esercizio2;
+        document.getElementById('best-ex3').innerText = bestScores.esercizio3;
+    }
+
+    // --- COSTRUZIONE OGGETTO JSON ---
+    function buildJSONObject() {
+        const nomeVal = document.getElementById('nome').value.trim();
+        const cognomeVal = document.getElementById('cognome').value.trim();
+        const classeVal = document.getElementById('classe').value.trim();
+        
+        if (nomeVal) player.nome = nomeVal;
+        if (cognomeVal) player.cognome = cognomeVal;
+        if (classeVal) player.classe = classeVal;
+
+        return {
+            applicazione: "Arcade di Dattilografia",
+            argomento: "La Digitalizzazione",
+            versione: "2.0",
+            dataEsportazione: new Date().toISOString(),
+            alunno: {
+                nome: player.nome,
+                cognome: player.cognome,
+                classe: player.classe
+            },
+            testoDigitalizzazione: document.getElementById('custom-text').value,
+            punteggiMigliori: {
+                esercizio1_BalloScatenato: bestScores.esercizio1,
+                esercizio2_ParoleInCaduta: bestScores.esercizio2,
+                esercizio3_AvventuraInCitta: bestScores.esercizio3
+            }
+        };
+    }
+
+    // --- ESPORTAZIONE, COPIA E IMPORTAZIONE JSON ---
+    function saveSettingsJSON() {
+        const settingsData = buildJSONObject();
+        const jsonString = JSON.stringify(settingsData, null, 2);
+        const blob = new Blob([jsonString], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        const safeName = (player.nome || 'modello').toLowerCase().replace(/[^a-z0-9]/g, '_');
+        const safeSurname = (player.cognome || 'vuoto').toLowerCase().replace(/[^a-z0-9]/g, '_');
+        a.href = url;
+        a.download = `digitalizzazione_${safeName}_${safeSurname}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+
+        showStatus("✅ File JSON esportato con successo!");
+    }
+
+    function copyJSONToClipboard() {
+        const settingsData = buildJSONObject();
+        const jsonString = JSON.stringify(settingsData, null, 2);
+        navigator.clipboard.writeText(jsonString).then(() => {
+            showStatus("📋 JSON copiato negli appunti!");
+        }).catch(() => {
+            alert("Impossibile copiare automaticamente. Usa il pulsante Esporta JSON.");
+        });
+    }
+
+    function triggerLoadJSON() {
+        document.getElementById('json-file-input').value = '';
+        document.getElementById('json-file-input').click();
+    }
+
+    function loadSettingsJSON(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const data = JSON.parse(e.target.result);
+                
+                // Supporta sia il nuovo formato ("alunno") che quello precedente ("giocatore")
+                const userObj = data.alunno || data.giocatore;
+                if (userObj) {
+                    document.getElementById('nome').value = userObj.nome || '';
+                    document.getElementById('cognome').value = userObj.cognome || '';
+                    document.getElementById('classe').value = userObj.classe || '';
+                    
+                    player.nome = userObj.nome || '';
+                    player.cognome = userObj.cognome || '';
+                    player.classe = userObj.classe || '';
+                }
+
+                // Carica il testo sulla digitalizzazione (o lascia vuoto se il modello JSON ha campo vuoto)
+                const testoCaricato = typeof data.testoDigitalizzazione === 'string' 
+                    ? data.testoDigitalizzazione 
+                    : (typeof data.testoPersonalizzato === 'string' ? data.testoPersonalizzato : '');
+                
+                document.getElementById('custom-text').value = testoCaricato;
+                updateCustomWords();
+
+                // Carica eventuali punteggi precedenti
+                if (data.punteggiMigliori) {
+                    bestScores.esercizio1 = data.punteggiMigliori.esercizio1_BalloScatenato || 0;
+                    bestScores.esercizio2 = data.punteggiMigliori.esercizio2_ParoleInCaduta || 0;
+                    bestScores.esercizio3 = data.punteggiMigliori.esercizio3_AvventuraInCitta || 0;
+                    updateScoresUI();
+                }
+
+                if (player.nome && player.cognome && player.classe) {
+                    document.getElementById('player-greeting').innerText = `${player.nome} (${player.classe})`;
+                    if (!document.getElementById('login-screen').classList.contains('hidden')) {
+                        startHub();
+                    }
+                } else {
+                    showStatus("📂 Modello JSON vuoto caricato! Inserisci i dati dell'alunno per iniziare.");
+                    return;
+                }
+
+                showStatus("✅ Lavoro JSON caricato correttamente!");
+            } catch (err) {
+                alert("Errore nella lettura del file JSON. Assicurati che sia un file valido.");
+            }
+        };
+        reader.readAsText(file);
+    }
+
+    function showStatus(msg) {
+        const loginStatus = document.getElementById('login-status');
+        const hubStatus = document.getElementById('hub-status');
+        loginStatus.innerText = msg;
+        hubStatus.innerText = msg;
+        setTimeout(() => {
+            loginStatus.innerText = '';
+            hubStatus.innerText = '';
+        }, 4500);
+    }
+
+    // --- NAVIGAZIONE E LOGICA DI GIOCO ---
+    function startHub() {
+        player.nome = document.getElementById('nome').value.trim();
+        player.cognome = document.getElementById('cognome').value.trim();
+        player.classe = document.getElementById('classe').value.trim();
+
+        if(!player.nome || !player.cognome || !player.classe) {
+            alert('Per favore compila tutti i campi!');
+            return;
+        }
+
+        document.getElementById('player-greeting').innerText = `${player.nome} (${player.classe})`;
+        document.getElementById('login-screen').classList.add('hidden');
+        document.getElementById('hub-screen').classList.remove('hidden');
+        updateCustomWords();
+        updateScoresUI();
+    }
+
+    function returnToHub() {
+        clearInterval(timerInterval);
+        clearInterval(gameInterval);
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.add('hidden');
+        document.getElementById('hub-screen').classList.remove('hidden');
+        updateScoresUI();
+    }
+
+    function launchExercise(exNumber) {
+        currentEx = exNumber;
+        score = 0;
+        activeWords = [];
+        document.getElementById('hub-screen').classList.add('hidden');
+        document.getElementById('game-screen').classList.remove('hidden');
+        document.getElementById('score').innerText = score;
+        document.getElementById('user-input').value = '';
+        document.getElementById('user-input').focus();
+
+        const area = document.getElementById('game-area');
+        area.innerHTML = '';
+
+        if(exNumber === 1) {
+            document.getElementById('exercise-title').innerText = "1. Ballo Scatenato";
+            timeLeft = 30;
+            setupExercise1();
+        } else if(exNumber === 2) {
+            document.getElementById('exercise-title').innerText = "2. Parole in Caduta";
+            timeLeft = 45;
+            setupExercise2();
+        } else if(exNumber === 3) {
+            document.getElementById('exercise-title').innerText = "3. Avventura in Città";
+            timeLeft = 60;
+            setupExercise3();
+        }
+
+        document.getElementById('timer').innerText = timeLeft;
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            document.getElementById('timer').innerText = timeLeft;
+            if(timeLeft <= 0) endGame();
+        }, 1000);
+    }
+
+    document.getElementById('user-input').addEventListener('keydown', function(e) {
+        if(e.key === 'Enter') {
+            let val = this.value.trim().toLowerCase();
+            this.value = '';
+            checkTypedWord(val);
+        }
+    });
+
+    function checkTypedWord(word) {
+        let index = activeWords.findIndex(w => w.text.toLowerCase() === word);
+        if(index !== -1) {
+            score += 10;
+            document.getElementById('score').innerText = score;
+            activeWords[index].element.remove();
+            activeWords.splice(index, 1);
+            if(currentEx === 3) moveCharacterCity();
+        }
+    }
+
+    // --- ESERCIZIO 1: Ballo Scatenato ---
+    const defaultWordsEx1 = ["digitale", "rete", "dati", "cloud", "software", "internet", "tecnologia"];
+    function setupExercise1() {
+        const pool = customWordsList.length > 0 ? customWordsList : defaultWordsEx1;
+        gameInterval = setInterval(() => {
+            if(activeWords.length < 4) {
+                let wordText = pool[Math.floor(Math.random() * pool.length)];
+                let area = document.getElementById('game-area');
+                let el = document.createElement('div');
+                el.className = 'target-word';
+                el.innerText = "🕺 " + wordText;
+                el.style.top = Math.random() * 280 + 'px';
+                el.style.left = Math.random() * 500 + 'px';
+                area.appendChild(el);
+                activeWords.push({ text: wordText, element: el });
+            }
+        }, 1500);
+    }
+
+    // --- ESERCIZIO 2: Parole in Caduta ---
+    const defaultWordsEx2 = ["computer", "algoritmo", "sicurezza", "server", "connessione", "tastiera", "innovazione"];
+    function setupExercise2() {
+        const pool = customWordsList.length > 0 ? customWordsList : defaultWordsEx2;
+        gameInterval = setInterval(() => {
+            let wordText = pool[Math.floor(Math.random() * pool.length)];
+            let area = document.getElementById('game-area');
+            let el = document.createElement('div');
+            el.className = 'falling-word';
+            el.innerText = wordText;
+            let posX = Math.random() * 550;
+            let posY = 0;
+            el.style.left = posX + 'px';
+            el.style.top = posY + 'px';
+            area.appendChild(el);
+            
+            let wordObj = { text: wordText, element: el, y: 0 };
+            activeWords.push(wordObj);
+
+            let fallInterval = setInterval(() => {
+                if(!activeWords.includes(wordObj)) {
+                    clearInterval(fallInterval);
+                    return;
+                }
+                wordObj.y += 2;
+                el.style.top = wordObj.y + 'px';
+                if(wordObj.y > 310) {
+                    el.remove();
+                    let idx = activeWords.indexOf(wordObj);
+                    if(idx !== -1) activeWords.splice(idx, 1);
+                    score = Math.max(0, score - 5);
+                    document.getElementById('score').innerText = score;
+                    clearInterval(fallInterval);
+                }
+            }, 50);
+        }, 2000);
+    }
+
+    // --- ESERCIZIO 3: Avventura in Città ---
+    const citySteps = [
+        { need: "semaforo", prompt: "STOP (digita 'semaforo')" },
+        { need: "attraversa", prompt: "STRISCE (digita 'attraversa')" },
+        { need: "autobus", prompt: "FERMATA (digita 'autobus')" },
+        { need: "mercato", prompt: "NEGOZIO (digita 'mercato')" },
+        { need: "casa", prompt: "ARRIVO (digita 'casa')" }
+    ];
+    let currentStepIndex = 0;
+
+    function setupExercise3() {
+        currentStepIndex = 0;
+        showCityPrompt();
+    }
+
+    function showCityPrompt() {
+        let area = document.getElementById('game-area');
+        area.innerHTML = `<div class="city-character" id="char">🚶‍♂️</div><div style="position: absolute; top: 20px; left: 20px; font-size: 20px; color: #ffb703;" id="city-prompt">Necessità: ${citySteps[currentStepIndex].prompt}</div>`;
+        
+        let wordText = citySteps[currentStepIndex].need;
+        activeWords = [{ text: wordText, element: document.getElementById('city-prompt') }];
+    }
+
+    function moveCharacterCity() {
+        currentStepIndex++;
+        if(currentStepIndex < citySteps.length) {
+            let char = document.getElementById('char');
+            let currentLeft = parseInt(char.style.left || 50);
+            char.style.left = (currentLeft + 100) + 'px';
+            showCityPrompt();
+        } else {
+            score += 50;
+            document.getElementById('score').innerText = score;
+            currentStepIndex = 0;
+            showCityPrompt();
+        }
+    }
+
+    function endGame() {
+        clearInterval(timerInterval);
+        clearInterval(gameInterval);
+
+        if (currentEx === 1 && score > bestScores.esercizio1) bestScores.esercizio1 = score;
+        if (currentEx === 2 && score > bestScores.esercizio2) bestScores.esercizio2 = score;
+        if (currentEx === 3 && score > bestScores.esercizio3) bestScores.esercizio3 = score;
+
+        document.getElementById('game-screen').classList.add('hidden');
+        document.getElementById('result-screen').classList.remove('hidden');
+        document.getElementById('final-stats').innerText = `Ottimo lavoro, ${player.nome} ${player.cognome} (${player.classe})! Hai totalizzato ${score} punti.`;
+    }
+</script>
+
+</body>
+</html>
